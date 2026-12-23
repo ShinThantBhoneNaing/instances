@@ -134,6 +134,7 @@ odoo19 stop
 odoo19 instances             # all projects of Odoo 19
 odoo19 @apollo start         # the "apollo" project
 odoo19 @apollo term          # its Odoo shell in a new terminal window
+odoo19 @apollo psql          # psql on its database
 odoo19 src                   # Odoo 19 server source in Zed
 odoo-ps                      # what runs right now, all versions
 odoo-killall                 # stop everything (asks first)
@@ -165,7 +166,7 @@ shows the same command at the bottom.
 | Click | Does |
 |---|---|
 | instance name | its project repo in Zed |
-| `:port` | Odoo shell of that instance in a terminal |
+| `:port` | menu: Odoo shell · psql · terminal for that instance |
 | database name | SQL console (read-only unless you tick "Allow changes") |
 | Server code | the Odoo server source in Zed |
 | + Instance / New instance | create a project instance |

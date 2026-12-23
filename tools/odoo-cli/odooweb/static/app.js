@@ -56,7 +56,29 @@
   }
 
   /* ------------------------------------------------------------ actions */
-  async function act(r, action) {
+  // small menu under a clicked port: Odoo shell / psql / terminal
+  function portMenu(r, anchor) {
+    closePortMenu();
+    const m = document.createElement("div");
+    m.id = "port-menu";
+    m.className = "animate-fade-up fixed z-50 min-w-56 rounded-md border border-dark-outline-variant bg-dark-surface-container-high shadow-lg p-gutter-2xs flex flex-col";
+    const item = (a, icon, title, sub, off) => `<button type="button" data-pm="${a}" ${off ? "disabled" : ""} class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm text-left hover:bg-dark-surface-container-highest disabled:opacity-40 disabled:pointer-events-none">
+        <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">${icon}</span>
+        <span class="flex flex-col"><span class="font-body text-body-sm text-dark-on-surface">${title}</span><span class="font-mono text-mono-sm text-dark-on-surface-variant">${esc(sub)}</span></span></button>`;
+    const cmd = `odoo${r.ver}${r.inst === "default" ? "" : " @" + r.inst}`;
+    m.innerHTML = item("term", "terminal", "Odoo shell", r.db ? `${cmd} shell · python, env` : "no database set", !r.db)
+      + item("termsql", "database", "psql", r.db ? `${cmd} psql · ${r.db} ${r.pg}` : "no database set", !r.db)
+      + item("termcd", "folder_open", "Terminal", "zsh in the project folder", false);
+    document.body.append(m);
+    const b = anchor.getBoundingClientRect();
+    m.style.left = Math.min(b.left, innerWidth - m.offsetWidth - 12) + "px";
+    m.style.top = (b.bottom + m.offsetHeight + 6 > innerHeight ? b.top - m.offsetHeight - 6 : b.bottom + 6) + "px";
+    m.addEventListener("click", (e) => { const x = e.target.closest("[data-pm]"); if (x) { closePortMenu(); act(r, x.dataset.pm); } });
+    setTimeout(() => document.addEventListener("click", closePortMenu, { once: true }), 0);
+  }
+  function closePortMenu() { const m = $("port-menu"); if (m) m.remove(); }
+  async function act(r, action, anchor) {
+    if (action === "portmenu") return portMenu(r, anchor);
     if (action === "logs") return openLogs(r);
     if (action === "sql") return openSql(r);
     const k = key(r);
@@ -67,7 +89,7 @@
       if (!j.ok) toast(`${nameOf(r)}: ${action} failed\n\n${(j.output || j.error || "").split("\n").slice(-12).join("\n")}`, true);
       else if (action === "zed") toast(`Opening ${nameOf(r)} in Zed`);
       else if (action === "src") toast(`Opening the Odoo ${r.ver} server code in Zed`);
-      else if (action === "term" || action === "termcd") toast(`Opening a terminal for ${nameOf(r)}`);
+      else if (action === "term" || action === "termcd" || action === "termsql") toast(`Opening ${{ term: "the Odoo shell", termsql: "psql", termcd: "a terminal" }[action]} for ${nameOf(r)}`);
       else if (words[action]) toast(`${nameOf(r)}: ${action} done`);
     } catch (e) {
       toast(`${action} failed: ${e}`, true);
@@ -240,7 +262,7 @@
         </div>
         <div class="col-span-1 min-w-0">${stateCell(r, b)}</div>
         <div class="col-span-1 min-w-0">
-          ${r.port ? `<button type="button" data-action="${r.db ? "term" : "termcd"}" data-k="${k}" title="${r.db ? `Odoo shell of ${esc(nameOf(r))} in iTerm` : "Terminal in the project folder (no db set)"}" class="group inline-flex items-center gap-gutter-2xs font-mono text-mono-md tabular-nums ${r.state === "up" ? "text-dark-primary" : "text-dark-on-surface-variant"} hover:underline">:${esc(r.port)}<span class="material-symbols-outlined text-body-sm opacity-0 group-hover:opacity-100 transition-opacity duration-state-change" aria-hidden="true">terminal</span></button>` : "—"}
+          ${r.port ? `<button type="button" data-action="portmenu" data-k="${k}" title="Odoo shell · psql · terminal for ${esc(nameOf(r))}" class="group inline-flex items-center gap-gutter-2xs font-mono text-mono-md tabular-nums ${r.state === "up" ? "text-dark-primary" : "text-dark-on-surface-variant"} hover:underline">:${esc(r.port)}<span class="material-symbols-outlined text-body-sm opacity-0 group-hover:opacity-100 transition-opacity duration-state-change" aria-hidden="true">terminal</span></button>` : "—"}
         </div>
         <div class="col-span-3 min-w-0 flex items-center gap-gutter-xs">
           ${db}
@@ -624,6 +646,7 @@ Up to 2000 rows are shown. With several statements, the last one's result is sho
       if (r.db) items.push({ icon: "database", title: `SQL in ${r.db}`, meta: `${label(r)} · ${r.pg}`, run: () => act(r, "sql") });
       items.push({ icon: "terminal", title: `Logs of ${label(r)}`, meta: m, run: () => act(r, "logs") });
       if (r.db) items.push({ icon: "terminal", title: `Odoo shell of ${label(r)} in iTerm`, meta: m, run: () => act(r, "term") });
+      if (r.db) items.push({ icon: "database", title: `psql of ${label(r)} in iTerm`, meta: `${r.db} · ${r.pg}`, run: () => act(r, "termsql") });
       items.push({ icon: "folder_open", title: `Terminal in ${label(r)} project`, meta: "zsh", run: () => act(r, "termcd") });
     }
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -680,7 +703,7 @@ Up to 2000 rows are shown. With several statements, the last one's result is sho
     const b = e.target.closest("[data-action]");
     if (!b || b.disabled) return;
     const r = data.instances.find((x) => key(x) === b.dataset.k);
-    if (r) act(r, b.dataset.action);
+    if (r) act(r, b.dataset.action, b);
   });
   $("version-filters").addEventListener("click", (e) => {
     const b = e.target.closest("[data-version-filter]");
@@ -714,6 +737,7 @@ Up to 2000 rows are shown. With several statements, the last one's result is sho
       $("cmd-palette-backdrop").hidden ? openPalette() : closeDrawer("cmd-palette-backdrop");
       return;
     }
+    if (e.key === "Escape" && $("port-menu")) { closePortMenu(); return; }
     if (e.key === "Escape") {
       for (const id of ["cmd-palette-backdrop", "new-inst-backdrop", "add-ver-backdrop", "sql-drawer-backdrop", "log-drawer-backdrop"])
         if (!$(id).hidden) { closeDrawer(id); return; }

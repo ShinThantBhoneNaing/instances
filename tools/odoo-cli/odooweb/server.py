@@ -45,8 +45,8 @@ ENV["PATH"] = ":".join([
 ])
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
-ACTIONS = {"start", "stop", "restart", "open", "close", "zed", "src", "term", "termcd"}
-ACTION_ARGS = {"termcd": ["term", "--cd"]}     # action -> CLI words, when they differ
+ACTIONS = {"start", "stop", "restart", "open", "close", "zed", "src", "term", "termcd", "termsql"}
+ACTION_ARGS = {"termcd": ["term", "--cd"], "termsql": ["term", "--psql"]}     # action -> CLI words, when they differ
 DB_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 ADDON_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*)?$")
 PG_REG = os.path.join(HOME, ".pg-cli", "versions.conf")
@@ -538,7 +538,7 @@ class Handler(BaseHTTPRequestHandler):
             if act not in ACTIONS or not valid_target(ver, inst):
                 return self.send_json({"error": "bad request"}, 400)
             rc, out = cli(ver, inst, *ACTION_ARGS.get(act, [act]), timeout=150)
-            if act not in ("open", "zed", "src", "term", "termcd"):
+            if act not in ("open", "zed", "src", "term", "termcd", "termsql"):
                 refresh()
             return self.send_json({"ok": rc == 0, "output": out.strip()})
         if u.path == "/api/sql":

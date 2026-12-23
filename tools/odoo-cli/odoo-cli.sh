@@ -816,6 +816,26 @@ cmd__nextport() {
   next_free_port "$base"
 }
 
+# psql on this instance's database, with the config's host/port/user/password
+cmd_psql() {
+  local db port host user pw bin v
+  db=$(conf_get db_name | tr -d '[:space:]'); [ -n "$db" ] && [ "$db" != False ] || die "${TAG} has no db_name - set one first: ${TAG} db <name>"
+  port=$(conf_get db_port | tr -d '[:space:]'); case "$port" in ''|False) port=5432 ;; esac
+  host=$(conf_get db_host | tr -d '[:space:]'); case "$host" in False) host= ;; esac
+  user=$(conf_get db_user | tr -d '[:space:]'); case "$user" in False) user= ;; esac
+  pw=$(conf_get db_password | sed 's/[[:space:]]*$//'); case "$pw" in False) pw= ;; esac
+  bin=$(conf_get pg_path | tr -d '[:space:]')
+  if [ ! -x "$bin/psql" ]; then
+    v=$(pg_ver_for_port "$port")
+    for bin in "/opt/homebrew/opt/postgresql@$v/bin" "/usr/lib/postgresql/$v/bin" "$(dirname "$(command -v psql 2>/dev/null || echo /x/psql)")"; do
+      [ -x "$bin/psql" ] && break
+    done
+  fi
+  [ -x "$bin/psql" ] || die "psql not found (set pg_path, or: ${TAG} pg 17|18)"
+  printf '%s\n' "${C_D}  ${TAG} -> $db on port $port${user:+ as $user}  (\\q to quit)${C_0}" >&2
+  PGPASSWORD="$pw" exec "$bin/psql" ${host:+-h "$host"} -p "$port" ${user:+-U "$user"} -d "$db" "$@"
+}
+
 # Open the Odoo SERVER source (not the project) in Zed.
 cmd_src() {
   require_install
@@ -831,9 +851,13 @@ cmd_src() {
 # Open a terminal window for this instance (iTerm if installed, else Terminal):
 #   odooNN @x term          -> the Odoo shell of the instance (odooNN @x shell)
 #   odooNN @x term --cd     -> a plain zsh in the instance's project folder
+#   odooNN @x term --psql   -> psql connected to the instance's database
 cmd_term() {
   local line target
-  if [ "${1:-}" = "--cd" ]; then
+  if [ "${1:-}" = "--psql" ]; then
+    [ -n "$(conf_get db_name)" ] || die "${TAG} has no db_name - set one first: ${TAG} db <name>"
+    line="odoo${VER}${INST:+ @$INST} psql"
+  elif [ "${1:-}" = "--cd" ]; then
     target=$(repo_dirs | head -1); [ -n "$target" ] || target="$ROOT"
     line="cd $(printf '%q' "$target")"
   else
@@ -1048,7 +1072,8 @@ ${C_B}Several projects of the same version at once (instances)${C_0}
   ${C_B}${TAG} open -s${C_0}             start the server first if needed
   ${C_B}${TAG} close${C_0} [--as <who>]   close that browser window/profile
   ${C_B}${TAG} shell${C_0} [args]        odoo interactive shell
-  ${C_B}${TAG} term${C_0} [--cd]         new iTerm window: odoo shell (--cd: zsh in the project)
+  ${C_B}${TAG} term${C_0} [--cd|--psql]  new iTerm window: odoo shell (--cd: zsh in the project, --psql: psql)
+  ${C_B}${TAG} psql${C_0} [args]         psql on this instance's database (right PG port/user)
   ${C_B}${TAG} src${C_0}                 open the Odoo server source in Zed
   ${C_B}${TAG} info${C_0}                show every path this command uses
 
@@ -1087,6 +1112,7 @@ case "$CMD" in
   _nextport)         cmd__nextport ;;
   src|source)        cmd_src ;;
   term|terminal)     cmd_term "$@" ;;
+  psql|sql)          cmd_psql "$@" ;;
   rm|remove|delete)  cmd_rm "$@" ;;
   start)             cmd_start "$@" ;;
   stop)              cmd_stop ;;

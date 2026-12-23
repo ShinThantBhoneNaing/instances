@@ -55,7 +55,7 @@ _odoo_cli_verbs=(start stop restart reload status ps log logs conf config pg pos
                  run addons list update upgrade install db database
                  shell info which service help -h --help
                  new create instances ls rm remove delete open browse close zed edit repo
-                 src source term terminal)
+                 src source term terminal psql sql)
 
 _odoo_dispatch() {
   local v=$1; shift

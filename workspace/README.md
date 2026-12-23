@@ -27,6 +27,7 @@ odoo19 instances                 # all projects of Odoo 19
 
 odoo19 @vimpex open              # open it in its own isolated Chrome profile
 odoo19 @vimpex term              # its Odoo shell in a new iTerm window
+odoo19 @vimpex psql              # psql on its database (right PG port, user, password)
 odoo19 src                       # Odoo 19 server source in Zed
 odoo19 new apollo -a apollo -d apollo_db --pg 18   # a new project instance
 odoo-version add 21              # register a new Odoo version (after unpacking it)
@@ -365,7 +366,7 @@ What you can click:
 | Click | What happens | Same as |
 |---|---|---|
 | **Instance name** | opens that project's repo in **Zed** | `odoo19 @7c zed` |
-| **`:port`** | **Odoo shell** of that instance in a new iTerm window (no db set: a zsh in the project folder) | `odoo19 @7c term` |
+| **`:port`** | small menu: **Odoo shell** (Python, `env`) · **psql** on its db · **Terminal** in the project folder - each in a new iTerm window | `odoo19 @7c term` / `term --psql` / `term --cd` |
 | **Database name** | SQL console for that db (read-only unless "Allow changes") | |
 | **Server code** (by "Odoo 19") | the Odoo **server source** in Zed | `odoo19 src` |
 | **+ Instance** (by "Odoo 19") / **New instance** (top) | form for a new project instance | `odoo19 new …` |
