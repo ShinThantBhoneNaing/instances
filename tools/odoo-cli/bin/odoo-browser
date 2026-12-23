@@ -1,0 +1,115 @@
+#!/bin/bash
+# odoo-browser - manage the isolated browser profiles used by "odooNN open".
+#
+#   odoo-browser                 list profiles: open now?, size, last used
+#   odoo-browser close <name>    close that profile's browser   (name as listed)
+#   odoo-browser close all       close every Odoo profile browser
+#   odoo-browser rm <name>       DELETE a profile (logs out, wipes its cache) - asks first
+#   odoo-browser path [<name>]   print the folder
+#
+# Open one with:  odoo19 open   |   odoo19 @vimpex open   |   odoo19 @vimpex open --as admin
+# Profile names:  odoo19  odoo19@vimpex  odoo19@vimpex+admin
+#
+# Only browsers started with --user-data-dir=<that exact profile> are touched;
+# your normal Chrome and other profiles are never affected.
+
+HOME_DIR="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+PROFILES="$HOME_DIR/browser-profiles"
+
+if [ -t 1 ]; then
+  C_R=$'\033[31m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_D=$'\033[2m'; C_0=$'\033[0m'
+else
+  C_R=; C_G=; C_Y=; C_B=; C_D=; C_0=
+fi
+die() { printf '%s\n' "${C_R}ERROR${C_0} $*" >&2; exit 1; }
+ok()  { printf '%s\n' "${C_G}OK${C_0}  $*"; }
+
+# Main browser process(es) for one profile dir: the cmdline holds
+# --user-data-dir=<dir> followed by a space or the end, and no --type=
+# (that would be a helper/renderer, which exits with its parent).
+browser_pids() {
+  local dir="$1" procs
+  # Snapshot first: if ps ran alongside awk, awk's own command line (which
+  # contains the path) would match and the profile would look "open".
+  procs=$(ps -axo pid=,command=)
+  printf '%s\n' "$procs" | awk -v want="--user-data-dir=$dir" '
+    {
+      i = index($0, want)
+      if (i == 0) next
+      nxt = substr($0, i + length(want), 1)
+      if (nxt != "" && nxt != " ") next
+      if (index($0, "--type=") > 0) next
+      print $1
+    }' | tr '\n' ' '
+}
+
+check_name() {
+  case "$1" in ''|*/*|.*) die "bad profile name: '$1'  (see: odoo-browser)" ;; esac
+  [ -d "$PROFILES/$1" ] || die "no profile '$1'  (see: odoo-browser)"
+}
+
+cmd_list() {
+  if [ ! -d "$PROFILES" ] || [ -z "$(ls -A "$PROFILES" 2>/dev/null)" ]; then
+    echo "${C_D}no browser profiles yet - create one with: odoo19 @<name> open${C_0}"
+    return
+  fi
+  echo "${C_B}Odoo browser profiles${C_0}  ${C_D}$PROFILES${C_0}"
+  printf '  %-30s %-8s %-8s %s\n' PROFILE STATE SIZE "LAST USED"
+  local d n pids st size used
+  for d in "$PROFILES"/*/; do
+    [ -d "$d" ] || continue
+    d="${d%/}"; n="${d##*/}"
+    pids=$(browser_pids "$d")
+    if [ -n "$pids" ]; then st="${C_G}$(printf '%-8s' open)${C_0}"; else st="${C_D}$(printf '%-8s' closed)${C_0}"; fi
+    size=$(du -sh "$d" 2>/dev/null | cut -f1)
+    used=$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$d/Default" 2>/dev/null || echo -)
+    printf '  %-30s %s %-8s %s\n' "$n" "$st" "$size" "$used"
+  done
+  echo "${C_D}  close: odoo-browser close <name|all>    delete: odoo-browser rm <name>${C_0}"
+}
+
+close_one() {
+  local n="$1" d="$PROFILES/$1" pids i
+  pids=$(browser_pids "$d")
+  [ -n "$pids" ] || { echo "${C_D}$n is not open${C_0}"; return 0; }
+  kill -TERM $pids 2>/dev/null          # normal quit: tabs/session are saved
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ -z "$(browser_pids "$d")" ] && { ok "closed $n"; return 0; }
+    sleep 0.5
+  done
+  kill -KILL $(browser_pids "$d") 2>/dev/null
+  for i in 1 2 3 4 5 6; do [ -z "$(browser_pids "$d")" ] && break; sleep 0.5; done
+  ok "closed $n (forced)"
+}
+
+cmd_close() {
+  [ -n "${1:-}" ] || die "usage: odoo-browser close <name|all>"
+  if [ "$1" = all ]; then
+    local d; for d in "$PROFILES"/*/; do [ -d "$d" ] && close_one "$(basename "$d")"; done
+    return
+  fi
+  check_name "$1"; close_one "$1"
+}
+
+cmd_rm() {
+  local n="${1:-}" yes=0
+  [ "${2:-}" = -y ] && yes=1
+  check_name "$n"
+  [ -z "$(browser_pids "$PROFILES/$n")" ] || die "$n is open - close it first: odoo-browser close $n"
+  if [ "$yes" != 1 ]; then
+    printf '%s' "${C_R}Delete profile $n${C_0} (its logins, cookies and cache)? [y/N] "
+    read -r ans </dev/tty || ans=""
+    case "$ans" in y|Y|yes) ;; *) echo cancelled; exit 1 ;; esac
+  fi
+  rm -rf -- "${PROFILES:?}/$n"
+  ok "deleted $n"
+}
+
+case "${1:-list}" in
+  list|ls)          cmd_list ;;
+  close)            shift; cmd_close "$@" ;;
+  rm|remove|delete) shift; cmd_rm "$@" ;;
+  path)             shift; if [ -n "${1:-}" ]; then check_name "$1"; echo "$PROFILES/$1"; else echo "$PROFILES"; fi ;;
+  -h|--help|help)   sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)                die "unknown command: $1  (odoo-browser help)" ;;
+esac

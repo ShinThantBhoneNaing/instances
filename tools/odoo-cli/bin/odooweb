@@ -1,0 +1,105 @@
+#!/bin/bash
+# odooweb (also: instances, adminodoo) - the Instances app (running instances, start/stop, logs, open).
+#
+#   odooweb            open the Instances app (starts the server if needed)
+#   odooweb browser    open the dashboard in a Chrome app window instead
+#   odooweb start      only start the server (http://127.0.0.1:8765)
+#   odooweb stop       stop the dashboard server (Odoo servers keep running)
+#   odooweb restart    restart the dashboard server
+#   odooweb status     is the dashboard server running?
+#   odooweb url        print the address
+#
+# The app is a native Mac window (Swift + WebKit, source in odooweb/app/) that
+# shows this dashboard. Rebuild it with ~/.odoo-cli/odooweb/app/build.sh.
+# App: ~/Applications/Instances.app
+
+HOME_DIR="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+WEB_DIR="$HOME_DIR/odooweb"
+PORT="${ODOOWEB_PORT:-8765}"
+URL="http://127.0.0.1:$PORT/"
+PIDFILE="$HOME_DIR/run/odooweb.pid"
+LOGFILE="$HOME_DIR/run/odooweb.log"
+PROFILE="$WEB_DIR/chrome-profile"
+PY=/usr/bin/python3
+export PATH="$HOME_DIR/bin:$HOME/.pg-cli/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+mkdir -p "$HOME_DIR/run"
+
+server_pid() {
+  local p
+  p=$(cat "$PIDFILE" 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ps -o command= -p "$p" | grep -q 'odooweb/server.py' && echo "$p"
+}
+
+listening() { curl -s -o /dev/null --max-time 1 "${URL}api/ping"; }
+
+start() {
+  if [ -n "$(server_pid)" ]; then return 0; fi
+  if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "odooweb: port $PORT is used by another program (set ODOOWEB_PORT to change)" >&2
+    return 1
+  fi
+  ODOOWEB_PORT="$PORT" nohup "$PY" "$WEB_DIR/server.py" >"$LOGFILE" 2>&1 </dev/null &
+  echo $! > "$PIDFILE"
+  local i
+  for i in $(seq 1 30); do listening && return 0; sleep 0.2; done
+  echo "odooweb: server did not start, see $LOGFILE" >&2
+  tail -5 "$LOGFILE" >&2
+  return 1
+}
+
+stop() {
+  local p; p=$(server_pid)
+  [ -n "$p" ] && kill "$p" && echo "odooweb server stopped" || echo "odooweb server is not running"
+  rm -f "$PIDFILE"
+}
+
+pick_chrome() {
+  local a
+  for a in "Google Chrome" "Chromium" "Brave Browser" "Microsoft Edge"; do
+    [ -d "/Applications/$a.app" ] && { echo "$a"; return 0; }
+  done
+  return 1
+}
+
+open_window() {
+  start || return 1
+  local app; app=$(pick_chrome)
+  if [ -z "$app" ]; then open "$URL"; return 0; fi
+  # Is a window really open? The page sends a heartbeat to the server; a Chrome
+  # process alone means nothing (macOS keeps it alive after the window closes).
+  local p procs
+  procs=$(ps -axo pid=,command=)   # snapshot first, so awk never sees itself
+  p=$(printf '%s\n' "$procs" | awk -v want="--user-data-dir=$PROFILE" '{ i=index($0,want); if(i==0)next; n=substr($0,i+length(want),1); if(n!=""&&n!=" ")next; if(index($0,"--type=")>0)next; print $1; exit }')
+  if [ -n "$p" ]; then
+    if curl -s --max-time 2 "${URL}api/windows" | grep -q '"open": [1-9]'; then
+      osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $p) to true" >/dev/null 2>&1 && return 0
+    fi
+    # process without a window (or could not focus it): open a new window in it
+    open -na "$app" --args --user-data-dir="$PROFILE" --app="$URL"
+    return 0
+  fi
+  if [ ! -d "$PROFILE" ]; then
+    mkdir -p "$PROFILE/Default"
+    printf '%s' '{"profile":{"name":"OdooWeb"},"browser":{"has_seen_welcome_page":true}}' > "$PROFILE/Default/Preferences"
+  fi
+  open -na "$app" --args --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check \
+    --app="$URL" --window-size=1380,860
+}
+
+APP="$HOME/Applications/Instances.app"
+
+case "${1:-open}" in
+  open|"")
+    start || exit 1
+    if [ "$(uname -s)" = Linux ]; then xdg-open "$URL" >/dev/null 2>&1 || echo "open $URL in your browser"; exit 0; fi
+    if [ -x "$APP/Contents/MacOS/Instances" ]; then open "$APP"; else open_window; fi ;;
+  browser) open_window ;;   # old way: a Chrome app window
+  start)   start && echo "odooweb running at $URL" ;;
+  stop)    stop ;;
+  restart) stop; sleep 0.5; start && echo "odooweb running at $URL" ;;
+  status)  p=$(server_pid); [ -n "$p" ] && echo "odooweb running (pid $p) at $URL" || { echo "odooweb not running"; exit 1; } ;;
+  url)     echo "$URL" ;;
+  -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "odooweb: unknown command: $1 (try: odooweb help)" >&2; exit 1 ;;
+esac

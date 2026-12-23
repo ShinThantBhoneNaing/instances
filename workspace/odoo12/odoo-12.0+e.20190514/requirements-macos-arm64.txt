@@ -1,0 +1,43 @@
+# Odoo 12 on Python 3.9.20 / macOS arm64.
+# Relaxed from requirements.txt: the 2019 pins predate py3.9 and arm64.
+# Werkzeug is held below 1.0 because Odoo 12 imports werkzeug.contrib.sessions.
+Babel==2.9.1
+chardet==3.0.4
+decorator==4.4.2
+docutils==0.16
+ebaysdk==2.1.5
+feedparser==5.2.1
+gevent==23.9.1
+greenlet==3.0.3
+html2text==2020.1.16
+Jinja2==2.11.3
+libsass==0.22.0
+lxml==4.9.4
+Mako==1.1.6
+MarkupSafe==1.1.1
+mock==3.0.5
+num2words==0.5.13
+ofxparse==0.21
+passlib==1.7.4
+Pillow==9.5.0
+psutil==5.9.8
+psycopg2==2.9.9
+pydot==1.4.2
+python-ldap==3.4.4
+pyparsing==2.4.7
+PyPDF2==1.26.0
+pyserial==3.5
+python-dateutil==2.8.2
+pytz==2021.3
+pyusb==1.2.1
+qrcode==6.1
+reportlab==3.6.13
+requests==2.31.0
+vatnumber==1.2
+vobject==0.9.6.1
+Werkzeug==0.16.1
+# dropped vs upstream:
+#   pyldap     - superseded by python-ldap 3.x (same import name)
+#   suds-jurko - uses 2to3, uninstallable on setuptools>=58; only the
+#                legacy edi/account_yodlee addons import it.
+setuptools==80.9.0  # 81+ drops pkg_resources, which odoo/modules/module.py imports

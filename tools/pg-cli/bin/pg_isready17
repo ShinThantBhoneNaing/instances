@@ -1,0 +1,2 @@
+#!/bin/bash
+exec "/Users/devst/.pg-cli/pg-cli.sh" "17" tool pg_isready "$@"

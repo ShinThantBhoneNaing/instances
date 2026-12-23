@@ -1,0 +1,8 @@
+#!/bin/bash
+# Every registered Odoo version and all of its instances at a glance.
+HOME_DIR="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+for b in "$HOME_DIR"/bin/odoo[0-9]*; do
+  [ -x "$b" ] || continue
+  "$b" instances
+  echo
+done

@@ -1,0 +1,93 @@
+#!/bin/bash
+# odoo-ps - every Odoo server running right now, all versions, all instances.
+#
+#   odoo-ps            table of what is running
+#   odoo-ps 19 18      only these versions
+#   odoo-ps --raw      ver|instance|port|pids|uptime|db|listening  (for scripts)
+#
+# Also lists Odoo processes the CLI does not know about (started by hand from
+# another folder, odoo13, ...), so nothing running is ever hidden.
+
+HOME_DIR="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+
+if [ -t 1 ]; then
+  C_R=$'\033[31m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_D=$'\033[2m'; C_0=$'\033[0m'
+else
+  C_R=; C_G=; C_Y=; C_B=; C_D=; C_0=
+fi
+
+raw=0; only=()
+for a in "$@"; do
+  case "$a" in
+    --raw) raw=1 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    odoo[0-9]*) only+=("${a#odoo}") ;;
+    [0-9]*) only+=("$a") ;;
+    *) echo "odoo-ps: unknown argument: $a" >&2; exit 1 ;;
+  esac
+done
+
+wanted() {
+  [ ${#only[@]} -eq 0 ] && return 0
+  local v; for v in "${only[@]}"; do [ "$v" = "$1" ] && return 0; done
+  return 1
+}
+
+# ---- registered versions / instances ----
+rows=""
+for b in "$HOME_DIR"/bin/odoo[0-9]*; do
+  [ -x "$b" ] || continue
+  v="${b##*/odoo}"
+  wanted "$v" || continue
+  rows+=$("$b" _running 2>/dev/null)$'\n'
+done
+rows=$(printf '%s' "$rows" | sed '/^$/d' | sort -t'|' -k1,1n -k2,2)
+
+# ---- anything else that looks like an Odoo server ----
+known=" $(printf '%s\n' "$rows" | cut -d'|' -f4 | tr '\n' ' ') "
+strays=""
+if [ ${#only[@]} -eq 0 ]; then
+  for pid in $(pgrep -f 'odoo-bin|openerp-server|odoo\.py' 2>/dev/null); do
+    case "$known" in *" $pid "*) continue ;; esac
+    [ "$pid" = "$$" ] && continue
+    cmd=$(ps -o command= -p "$pid" 2>/dev/null) || continue
+    case "$cmd" in *odoo-ps*|*odoo-killall*|*pgrep*) continue ;; esac
+    strays+="$pid|$(ps -o etime= -p "$pid" | tr -d ' ')|$cmd"$'\n'
+  done
+fi
+strays=$(printf '%s' "$strays" | sed '/^$/d')
+
+if [ "$raw" = 1 ]; then
+  [ -n "$rows" ] && printf '%s\n' "$rows"
+  [ -n "$strays" ] && printf '%s\n' "$strays" | sed 's/^/stray|/'
+  exit 0
+fi
+
+if [ -z "$rows" ] && [ -z "$strays" ]; then
+  echo "${C_D}no Odoo server is running${C_0}"
+  exit 0
+fi
+
+if [ -n "$rows" ]; then
+  n=$(printf '%s\n' "$rows" | wc -l | tr -d ' ')
+  echo "${C_B}running Odoo servers ($n)${C_0}"
+  printf '  %-8s %-12s %-6s %-8s %-11s %-26s %s\n' VERSION INSTANCE PORT STATE UPTIME DB "URL / PID"
+  while IFS='|' read -r v inst port pids up db lis; do
+    [ -n "$v" ] || continue
+    if [ "$lis" = yes ]; then st="${C_G}$(printf '%-8s' up)${C_0}"
+    else st="${C_Y}$(printf '%-8s' busy)${C_0}"; fi    # alive, port not open (starting / -u --stop)
+    url="${port:+http://localhost:$port}"
+    printf '  %-8s %-12s %-6s %s %-11s %-26s %s %s\n' "odoo$v" "$inst" "${port:--}" "$st" "${up:--}" "${db:--}" "$url" "${C_D}pid $pids${C_0}"
+  done <<<"$rows"
+  echo "${C_D}  stop one: odooNN [@instance] stop      stop all: odoo-killall${C_0}"
+fi
+
+if [ -n "$strays" ]; then
+  echo
+  echo "${C_Y}other Odoo processes (not started from a registered config)${C_0}"
+  while IFS='|' read -r pid up cmd; do
+    [ -n "$pid" ] || continue
+    printf '  pid %-7s %-11s %s\n' "$pid" "$up" "$(printf '%s' "$cmd" | cut -c1-140)"
+  done <<<"$strays"
+  echo "${C_D}  odoo-killall stops these too${C_0}"
+fi

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instances</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+<div class="min-h-screen flex flex-col bg-dark-surface">
+  <!-- Top command bar -->
+  <header class="sticky top-0 z-30 bg-dark-surface/95 backdrop-blur border-b border-dark-outline-variant/60">
+    <div id="header-inner" class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md transition-all duration-surface-enter ease-surface-enter">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-md shadow-sm btn-motion btn-zen-glow cursor-default overflow-hidden" title="Instances"><svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" width="40" height="40" aria-hidden="true"> <defs> <linearGradient id="ao-bg" x1="0" y1="0" x2="1" y2="1"> <stop offset="0" stop-color="#3B2839"/><stop offset="1" stop-color="#120C11"/> </linearGradient> <radialGradient id="ao-glow" cx="0.28" cy="0.18" r="0.85"> <stop offset="0" stop-color="#EDB6DC" stop-opacity="0.26"/><stop offset="1" stop-color="#EDB6DC" stop-opacity="0"/> </radialGradient> <linearGradient id="ao-top" x1="0" y1="0" x2="1" y2="0"> <stop offset="0" stop-color="#F7D3EA"/><stop offset="1" stop-color="#E2A3CE"/> </linearGradient> <radialGradient id="ao-led" cx="0.5" cy="0.5" r="0.5"> <stop offset="0" stop-color="#34D399" stop-opacity="0.55"/><stop offset="1" stop-color="#34D399" stop-opacity="0"/> </radialGradient> </defs> <rect x="100" y="100" width="824" height="824" rx="192" fill="url(#ao-bg)"/> <rect x="100" y="100" width="824" height="824" rx="192" fill="url(#ao-glow)"/> <rect x="102" y="102" width="820" height="820" rx="190" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="4"/> <rect x="232" y="292" width="560" height="136" rx="44" fill="url(#ao-top)"/> <rect x="232" y="452" width="560" height="136" rx="44" fill="#A9759C"/> <rect x="232" y="612" width="560" height="136" rx="44" fill="#4B3848"/> <circle cx="306" cy="360" r="62" fill="url(#ao-led)"/> <circle cx="306" cy="360" r="27" fill="#34D399"/> <circle cx="306" cy="520" r="62" fill="url(#ao-led)"/> <circle cx="306" cy="520" r="27" fill="#34D399"/> <circle cx="306" cy="680" r="27" fill="#9A8D94"/> <rect x="370" y="347" width="200" height="26" rx="13" fill="#2A1A27" fill-opacity="0.45"/> <rect x="370" y="507" width="150" height="26" rx="13" fill="#2A1A27" fill-opacity="0.45"/> <rect x="370" y="667" width="176" height="26" rx="13" fill="#FFFFFF" fill-opacity="0.16"/> <rect x="652" y="338" width="100" height="44" rx="22" fill="#2A1A27" fill-opacity="0.55"/> <circle cx="730" cy="360" r="16" fill="#FFFFFF"/> <rect x="652" y="498" width="100" height="44" rx="22" fill="#2A1A27" fill-opacity="0.55"/> <circle cx="730" cy="520" r="16" fill="#FFFFFF"/> <rect x="652" y="658" width="100" height="44" rx="22" fill="#FFFFFF" fill-opacity="0.10"/> <circle cx="674" cy="680" r="16" fill="#9A8D94"/> </svg></div>
+        <div class="flex items-center gap-gutter-xs">
+          <h1 class="font-headline text-headline-md text-dark-on-surface">Instances</h1>
+          <span class="inline-flex items-center px-gutter-xs py-gutter-2xs rounded-full bg-dark-surface-container-high text-dark-on-surface-variant">
+            <span id="host-chip" class="font-mono text-mono-sm">localhost</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-xs">
+        <label class="relative flex items-center w-60">
+          <span class="sr-only">Search instance, db, port</span>
+          <span class="material-symbols-outlined text-body-md text-dark-outline absolute left-gutter-sm pointer-events-none" aria-hidden="true">search</span>
+          <input id="instance-search" type="search" placeholder="Search instance, db, port..." class="w-full pl-gutter-xl pr-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant/70 text-dark-on-surface placeholder-dark-outline font-body text-body-sm focus:border-dark-primary focus:ring-1 focus:ring-dark-primary focus:outline-none transition-colors duration-state-change ease-state-change">
+        </label>
+
+        <button id="new-inst-btn" type="button" title="New instance (N)" class="btn-motion btn-shimmer btn-zen-glow group inline-flex items-center gap-gutter-2xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container">
+          <span class="material-symbols-outlined text-body-md transition-transform duration-state-change ease-state-change group-hover:rotate-90" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg">New instance</span>
+        </button>
+
+        <button id="cmd-palette-btn" type="button" title="Command palette (⌘K)" class="btn-motion btn-shimmer group inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant/70 text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high">
+          <span class="material-symbols-outlined text-body-sm transition-transform duration-state-change ease-state-change group-hover:scale-110" aria-hidden="true">terminal</span>
+          <span class="font-mono text-mono-sm">⌘K</span>
+        </button>
+
+        <label class="btn-motion inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant/70 cursor-pointer hover:bg-dark-surface-container-high">
+          <input id="running-only-toggle" type="checkbox" class="rounded-full bg-dark-surface-container-lowest border-dark-outline text-dark-primary-container focus:ring-dark-primary focus:ring-offset-0">
+          <span class="font-label text-label-lg text-dark-on-surface">Running only</span>
+        </label>
+
+        <button id="zen-mode-btn" type="button" aria-pressed="false" title="Full screen (Z)" class="btn-motion btn-shimmer btn-zen-glow group inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border border-dark-primary/40 bg-dark-surface-container text-dark-primary">
+          <span id="zen-mode-icon" class="material-symbols-outlined text-body-sm transition-transform duration-surface-enter ease-surface-enter group-hover:scale-110" aria-hidden="true">fullscreen</span>
+          <span id="zen-mode-label" class="font-label text-label-lg">Zen</span>
+        </button>
+
+        <button id="refresh-btn" type="button" aria-label="Refresh" title="Refresh now" class="btn-motion group inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container border border-dark-outline-variant/70 text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high">
+          <span id="refresh-icon" class="material-symbols-outlined text-body-md transition-transform duration-surface-enter ease-surface-enter group-hover:rotate-45" aria-hidden="true">refresh</span>
+        </button>
+
+        <button id="stop-all-btn" type="button" class="btn-motion btn-shimmer group inline-flex items-center justify-center gap-gutter-2xs px-gutter-md py-gutter-xs rounded-full bg-dark-error-container text-dark-on-error-container hover:opacity-95 disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-body-md transition-transform duration-state-change ease-state-change group-hover:scale-110" aria-hidden="true">stop_circle</span>
+          <span class="font-label text-label-lg">Stop all</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace-main" class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-lg flex flex-col gap-gutter-lg transition-all duration-surface-enter ease-surface-enter">
+
+    <!-- Greeting -->
+    <section aria-label="Greeting" class="relative overflow-hidden rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md animate-fade-up">
+      <div class="zen-aura zen-only animate-ambient-drift absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+      <div class="relative flex items-center gap-gutter-md">
+        <div class="zen-breathe relative w-11 h-11 rounded-full bg-dark-primary-container/30 border border-dark-primary/40 flex items-center justify-center text-dark-primary">
+          <span class="material-symbols-outlined text-headline-md animate-wave" aria-hidden="true">waving_hand</span>
+        </div>
+        <div class="flex flex-col gap-gutter-2xs">
+          <div class="flex items-center gap-gutter-xs">
+            <h2 id="greeting-title" class="font-headline text-headline-lg text-dark-on-surface">Welcome back</h2>
+            <span id="online-badge" class="inline-flex items-center gap-gutter-2xs px-gutter-xs py-gutter-2xs rounded-full bg-status-running-bg text-on-status-running-bg">
+              <span class="relative flex w-2 h-2" aria-hidden="true">
+                <span class="zen-pulse absolute inline-flex h-full w-full rounded-full bg-status-running"></span>
+                <span class="relative inline-flex rounded-full w-2 h-2 bg-status-running"></span>
+              </span>
+              <span id="online-label" class="font-label text-label-sm">online</span>
+            </span>
+          </div>
+          <p id="greeting-subtitle" class="font-body text-body-sm text-dark-on-surface-variant">Loading your Odoo servers…</p>
+        </div>
+      </div>
+      <div class="relative flex items-center gap-gutter-xs">
+        <button id="quick-zed-btn" type="button" hidden class="btn-motion group inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant/70 text-dark-on-surface">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">code</span>
+          <span id="quick-zed-label" class="font-label text-label-lg">Code</span>
+        </button>
+        <button id="quick-open-btn" type="button" hidden class="btn-motion btn-shimmer btn-zen-glow group inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container">
+          <span id="quick-open-label" class="font-label text-label-lg">Open</span>
+          <span class="material-symbols-outlined text-body-sm transition-transform duration-state-change ease-state-change group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">arrow_outward</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- KPIs + usage chart -->
+    <section aria-label="Summary and usage" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch animate-fade-up" style="animation-delay: 60ms">
+      <div class="lg:col-span-5 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 p-gutter-lg grid grid-cols-2 gap-gutter-lg">
+        <div class="flex flex-col justify-between gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Running</span>
+          <div class="flex items-center gap-gutter-xs">
+            <span id="kpi-running-count" class="font-headline text-headline-lg text-dark-on-surface tabular-nums">– / –</span>
+            <span id="kpi-running-dot" class="inline-block w-2 h-2 rounded-full bg-status-stopped" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="flex flex-col justify-between gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Memory</span>
+          <span id="kpi-ram-usage" class="font-headline text-headline-lg text-dark-on-surface tabular-nums">0 MB</span>
+        </div>
+        <div class="flex flex-col justify-between gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Active DB</span>
+          <div class="flex items-baseline gap-gutter-xs">
+            <span id="kpi-db-usage" class="font-headline text-headline-lg text-dark-on-surface tabular-nums">0 MB</span>
+            <span id="kpi-db-conn" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">0 conn</span>
+          </div>
+        </div>
+        <div class="flex flex-col justify-between gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Versions</span>
+          <div class="flex items-baseline gap-gutter-xs">
+            <span id="kpi-versions" class="font-headline text-headline-lg text-dark-on-surface tabular-nums">–</span>
+            <span id="kpi-versions-range" class="font-body text-body-sm text-dark-on-surface-variant"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 p-gutter-lg flex flex-col justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-2xs">
+            <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Resource usage · all running servers</span>
+            <div class="flex items-center gap-gutter-sm">
+              <span id="chart-headline" class="font-title text-title-md text-dark-on-surface tabular-nums">Idle</span>
+              <span class="inline-flex items-center gap-gutter-2xs font-mono text-mono-sm text-dark-primary"><span class="w-2 h-2 rounded-full bg-dark-primary" aria-hidden="true"></span>RAM</span>
+              <span class="inline-flex items-center gap-gutter-2xs font-mono text-mono-sm text-status-running"><span class="w-2 h-2 rounded-full bg-status-running" aria-hidden="true"></span>CPU</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-2xs bg-dark-surface-container rounded-full p-gutter-2xs border border-dark-outline-variant/60">
+            <button type="button" data-chart-range="15m" class="chart-range-btn btn-motion px-gutter-sm py-gutter-2xs rounded-full font-label text-label-sm">15m</button>
+            <button type="button" data-chart-range="1h" class="chart-range-btn btn-motion px-gutter-sm py-gutter-2xs rounded-full font-label text-label-sm">1h</button>
+            <button type="button" data-chart-range="24h" class="chart-range-btn btn-motion px-gutter-sm py-gutter-2xs rounded-full font-label text-label-sm">24h</button>
+          </div>
+        </div>
+        <div id="usage-chart-bars" class="h-24 flex items-end gap-1 pt-gutter-xs border-b border-dark-outline-variant/50"></div>
+        <div class="flex items-center justify-between font-mono text-mono-sm text-dark-outline tabular-nums">
+          <span id="chart-start-label">-15m</span>
+          <span id="chart-peak-label">Peak: –</span>
+          <span>Now</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Version filter + collapse -->
+    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div id="version-filters" class="flex flex-wrap items-center gap-gutter-xs" role="tablist" aria-label="Filter by Odoo version"></div>
+      <div class="flex items-center gap-gutter-2xs">
+      <button id="add-version-btn" type="button" title="Register a new Odoo version (e.g. 21)" class="btn-motion inline-flex items-center gap-gutter-2xs px-gutter-sm py-gutter-2xs rounded-full border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">new_releases</span>
+        <span class="font-label text-label-lg">Add Odoo version</span>
+      </button>
+      <button id="toggle-all-groups" type="button" class="btn-motion inline-flex items-center gap-gutter-2xs px-gutter-sm py-gutter-2xs rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container">
+        <span id="toggle-all-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">unfold_less</span>
+        <span id="toggle-all-label" class="font-label text-label-lg">Collapse all</span>
+      </button>
+      </div>
+    </div>
+
+    <div id="version-groups-container" class="flex flex-col gap-gutter-lg"></div>
+
+    <div id="empty-state" hidden class="p-gutter-xl rounded-lg bg-dark-surface-container border border-dark-outline-variant/60 text-center flex flex-col items-center gap-gutter-sm animate-fade-up">
+      <span class="material-symbols-outlined text-headline-lg text-dark-outline" aria-hidden="true">search_off</span>
+      <p class="font-title text-title-md text-dark-on-surface">No matching Odoo instances</p>
+      <p class="font-body text-body-sm text-dark-on-surface-variant">Try clearing your search or turning off "Running only".</p>
+    </div>
+
+    <p class="font-mono text-mono-sm text-dark-outline text-center pb-gutter-md">
+      Instance name → project in Zed · port → Odoo shell in iTerm · database → SQL · &lt;/&gt; by a version → server code · N new instance · ⌘K commands · Z full screen
+    </p>
+  </main>
+</div>
+
+<!-- Log drawer -->
+<div id="log-drawer-backdrop" hidden class="fixed inset-0 z-40 bg-dark-surface-container-lowest/80 flex justify-end">
+  <aside role="dialog" aria-modal="true" class="animate-drawer-in w-full max-w-3xl h-screen bg-dark-surface-container-low border-l border-dark-outline-variant flex flex-col">
+    <header class="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">terminal</span>
+        <div class="min-w-0">
+          <h2 id="log-drawer-title" class="font-headline text-headline-md text-dark-on-surface">Instance Logs</h2>
+          <p id="log-drawer-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant truncate"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-gutter-xs">
+        <label class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-2xs rounded-full bg-dark-surface-container border border-dark-outline-variant/70 cursor-pointer">
+          <input id="log-follow" type="checkbox" checked class="rounded-full bg-dark-surface-container-lowest border-dark-outline text-dark-primary-container focus:ring-dark-primary focus:ring-offset-0">
+          <span class="font-label text-label-lg">Follow</span>
+        </label>
+        <button data-close="log-drawer-backdrop" type="button" aria-label="Close logs" class="btn-motion inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </header>
+    <div id="log-scroll" class="flex-1 p-gutter-lg overflow-y-auto bg-dark-surface-container-lowest">
+      <pre id="log-drawer-content" class="font-mono text-mono-sm text-dark-on-surface-variant whitespace-pre-wrap break-all leading-relaxed"></pre>
+    </div>
+    <footer class="px-gutter-lg py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-gutter-md">
+      <span id="log-path" class="font-mono text-mono-sm text-dark-on-surface-variant truncate"></span>
+      <button id="copy-logs-btn" type="button" class="btn-motion shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest">
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">content_copy</span>
+        <span class="font-label text-label-lg">Copy log</span>
+      </button>
+    </footer>
+  </aside>
+</div>
+
+<!-- SQL drawer -->
+<div id="sql-drawer-backdrop" hidden class="fixed inset-0 z-40 bg-dark-surface-container-lowest/80 flex justify-end">
+  <aside role="dialog" aria-modal="true" class="animate-drawer-in w-full max-w-5xl h-screen bg-dark-surface-container-low border-l border-dark-outline-variant flex flex-col">
+    <header class="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">database</span>
+        <div class="min-w-0">
+          <h2 id="sql-title" class="font-headline text-headline-md text-dark-on-surface truncate">SQL</h2>
+          <p id="sql-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant"></p>
+        </div>
+      </div>
+      <button data-close="sql-drawer-backdrop" type="button" aria-label="Close SQL" class="btn-motion inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="px-gutter-lg py-gutter-sm border-b border-dark-outline-variant/60 flex flex-wrap items-center gap-gutter-xs">
+      <select id="sql-snip" class="rounded-full bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-body text-body-sm py-gutter-2xs pl-gutter-sm pr-gutter-xl focus:border-dark-primary focus:ring-dark-primary">
+        <option value="">Quick queries…</option>
+        <option value="select key, value from ir_config_parameter&#10;where key like 'database.%' order by key;">Database uuid / expiration</option>
+        <option value="select id, login, active, write_date from res_users order by id;">Users</option>
+        <option value="select name, state, latest_version from ir_module_module&#10;where state &lt;&gt; 'uninstalled' order by name;">Installed modules</option>
+        <option value="select relname as table, pg_size_pretty(pg_total_relation_size(relid)) as size, n_live_tup as rows&#10;from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 30;">Biggest tables</option>
+        <option value="select pid, usename, application_name, state, now() - query_start as running_for, left(query, 120) as query&#10;from pg_stat_activity where datname = current_database() order by query_start;">Active connections</option>
+        <option value="select id, cron_name, active, nextcall, interval_number, interval_type from ir_cron order by nextcall;">Scheduled actions (cron)</option>
+      </select>
+      <select id="sql-hist" class="rounded-full bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-body text-body-sm py-gutter-2xs pl-gutter-sm pr-gutter-xl focus:border-dark-primary focus:ring-dark-primary max-w-xs">
+        <option value="">History…</option>
+      </select>
+      <span class="flex-1"></span>
+      <label id="sql-write-lbl" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-2xs rounded-full bg-dark-surface-container border border-dark-outline-variant/70 cursor-pointer text-dark-on-surface-variant">
+        <input id="sql-write" type="checkbox" class="rounded bg-dark-surface-container-lowest border-dark-outline text-dark-error-container focus:ring-dark-error focus:ring-offset-0">
+        <span class="font-label text-label-lg">Allow changes</span>
+      </label>
+      <button id="sql-run" type="button" class="btn-motion btn-shimmer inline-flex items-center gap-gutter-2xs px-gutter-md py-gutter-2xs rounded-full bg-dark-primary-container text-dark-on-primary-container disabled:opacity-50">
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">play_arrow</span>
+        <span class="font-label text-label-lg">Run ⌘↩</span>
+      </button>
+    </div>
+    <textarea id="sql-input" spellcheck="false" placeholder="select * from res_partner limit 50;" class="h-40 resize-y w-full border-0 border-b border-dark-outline-variant/60 bg-dark-surface-container-lowest text-dark-on-surface font-mono text-mono-md px-gutter-lg py-gutter-sm focus:ring-0 focus:border-dark-primary"></textarea>
+    <div id="sql-out" class="flex-1 overflow-auto"></div>
+    <footer class="px-gutter-lg py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-gutter-md">
+      <span id="sql-status" class="font-mono text-mono-sm text-dark-on-surface-variant truncate"></span>
+      <button id="sql-copy" type="button" disabled class="btn-motion shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest disabled:opacity-40">
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">content_copy</span>
+        <span class="font-label text-label-lg">Copy as CSV</span>
+      </button>
+    </footer>
+  </aside>
+</div>
+
+<!-- Command palette -->
+<div id="cmd-palette-backdrop" hidden class="fixed inset-0 z-50 bg-dark-surface-container-lowest/80 flex items-start justify-center pt-24 px-page-margin">
+  <div role="dialog" aria-modal="true" aria-label="Command palette" class="animate-fade-up w-full max-w-xl rounded-lg bg-dark-surface-container-low border border-dark-outline-variant shadow-lg overflow-hidden">
+    <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm border-b border-dark-outline-variant/70 bg-dark-surface-container">
+      <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">terminal</span>
+      <input id="cmd-palette-input" type="search" autocomplete="off" placeholder="Start, stop, open in Zed, SQL, logs…" class="w-full bg-transparent border-0 text-dark-on-surface placeholder-dark-outline font-body text-body-md focus:ring-0 focus:outline-none">
+    </div>
+    <div id="cmd-palette-list" class="p-gutter-xs flex flex-col gap-gutter-2xs max-h-[60vh] overflow-y-auto"></div>
+  </div>
+</div>
+
+
+<!-- New instance dialog -->
+<div id="new-inst-backdrop" hidden class="fixed inset-0 z-50 bg-dark-surface-container-lowest/80 flex items-start justify-center pt-16 px-page-margin overflow-y-auto">
+  <form id="new-inst-form" role="dialog" aria-modal="true" aria-labelledby="new-inst-title" autocomplete="off" class="animate-fade-up w-full max-w-2xl mb-gutter-xl rounded-lg bg-dark-surface-container-low border border-dark-outline-variant shadow-lg overflow-hidden">
+    <header class="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex items-center justify-between gap-gutter-md bg-dark-surface-container">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">add_circle</span>
+        <div>
+          <h2 id="new-inst-title" class="font-headline text-headline-md text-dark-on-surface">New instance</h2>
+          <p class="font-body text-body-sm text-dark-on-surface-variant">Another project on an Odoo version you already have</p>
+        </div>
+      </div>
+      <button data-close="new-inst-backdrop" type="button" aria-label="Close" class="btn-motion inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="p-gutter-lg grid grid-cols-2 gap-gutter-md">
+      <label class="flex flex-col gap-gutter-2xs">
+        <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Odoo version</span>
+        <select id="ni-ver" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-body text-body-sm focus:border-dark-primary focus:ring-dark-primary"></select>
+      </label>
+      <label class="flex flex-col gap-gutter-2xs">
+        <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Instance name</span>
+        <input id="ni-name" required pattern="[A-Za-z0-9_-]{1,40}" placeholder="e.g. apollo" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-mono text-mono-md placeholder-dark-outline focus:border-dark-primary focus:ring-dark-primary">
+        <span id="ni-name-hint" class="font-body text-body-sm text-dark-outline">letters, digits, - and _</span>
+      </label>
+      <div class="col-span-2 flex flex-col gap-gutter-2xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Custom addons repo</span>
+          <span id="ni-addons-count" class="font-mono text-mono-sm text-dark-outline"></span>
+        </div>
+        <div id="ni-addons-chips" class="flex flex-wrap gap-gutter-2xs"></div>
+        <input id="ni-addons-filter" type="search" placeholder="Filter repos… (tick one or more)" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-body text-body-sm placeholder-dark-outline focus:border-dark-primary focus:ring-dark-primary">
+        <div id="ni-addons" class="max-h-44 overflow-y-auto rounded-md border border-dark-outline-variant/60 bg-dark-surface-container-lowest p-gutter-2xs grid grid-cols-2 gap-px"></div>
+        <span id="ni-addons-path" class="font-mono text-mono-sm text-dark-outline truncate"></span>
+      </div>
+      <div class="flex flex-col gap-gutter-2xs">
+        <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">PostgreSQL</span>
+        <div id="ni-pg" class="flex items-center gap-gutter-2xs bg-dark-surface-container rounded-full p-gutter-2xs border border-dark-outline-variant/60 w-max"></div>
+      </div>
+      <label class="flex flex-col gap-gutter-2xs">
+        <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Port</span>
+        <input id="ni-port" inputmode="numeric" pattern="[0-9]{2,5}" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-mono text-mono-md focus:border-dark-primary focus:ring-dark-primary">
+        <span id="ni-port-hint" class="font-body text-body-sm text-dark-outline">next free port, suggested</span>
+      </label>
+      <label class="col-span-2 flex flex-col gap-gutter-2xs">
+        <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Database</span>
+        <input id="ni-db" list="ni-db-list" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,62}" placeholder="pick one, or type a new name" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-mono text-mono-md placeholder-dark-outline focus:border-dark-primary focus:ring-dark-primary">
+        <datalist id="ni-db-list"></datalist>
+        <span id="ni-db-hint" class="font-body text-body-sm text-dark-outline"></span>
+      </label>
+      <div class="col-span-2 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant/60 px-gutter-sm py-gutter-xs flex items-center gap-gutter-xs">
+        <span class="material-symbols-outlined text-body-sm text-dark-outline" aria-hidden="true">terminal</span>
+        <code id="ni-cmd" class="font-mono text-mono-sm text-dark-on-surface-variant break-all"></code>
+      </div>
+      <p id="ni-error" hidden class="col-span-2 font-mono text-mono-sm text-dark-error whitespace-pre-wrap"></p>
+    </div>
+    <footer class="px-gutter-lg py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-gutter-md">
+      <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
+        <input id="ni-start" type="checkbox" class="rounded bg-dark-surface-container-lowest border-dark-outline text-dark-primary-container focus:ring-dark-primary focus:ring-offset-0">
+        <span class="font-label text-label-lg text-dark-on-surface">Start it after creating</span>
+      </label>
+      <div class="flex items-center gap-gutter-xs">
+        <button data-close="new-inst-backdrop" type="button" class="btn-motion px-gutter-md py-gutter-xs rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-lg">Cancel</button>
+        <button id="ni-submit" type="submit" class="btn-motion btn-shimmer inline-flex items-center gap-gutter-2xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container disabled:opacity-50">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg">Create instance</span>
+        </button>
+      </div>
+    </footer>
+  </form>
+</div>
+
+<!-- Add Odoo version dialog -->
+<div id="add-ver-backdrop" hidden class="fixed inset-0 z-50 bg-dark-surface-container-lowest/80 flex items-start justify-center pt-16 px-page-margin overflow-y-auto">
+  <form id="add-ver-form" role="dialog" aria-modal="true" aria-labelledby="add-ver-title" autocomplete="off" class="animate-fade-up w-full max-w-2xl mb-gutter-xl rounded-lg bg-dark-surface-container-low border border-dark-outline-variant shadow-lg overflow-hidden">
+    <header class="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex items-center justify-between gap-gutter-md bg-dark-surface-container">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">new_releases</span>
+        <div>
+          <h2 id="add-ver-title" class="font-headline text-headline-md text-dark-on-surface">Add Odoo version</h2>
+          <p class="font-body text-body-sm text-dark-on-surface-variant">Register a new server (e.g. Odoo 21) as its main instance</p>
+        </div>
+      </div>
+      <button data-close="add-ver-backdrop" type="button" aria-label="Close" class="btn-motion inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div id="av-body" class="p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex flex-col gap-gutter-2xs">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">New server folders in your workspace</span>
+          <button id="av-rescan" type="button" class="btn-motion inline-flex items-center gap-gutter-2xs px-gutter-sm py-gutter-2xs rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">refresh</span><span class="font-label text-label-lg">Rescan</span>
+          </button>
+        </div>
+        <div id="av-found" class="flex flex-col gap-gutter-2xs"></div>
+      </div>
+      <div id="av-fields" class="grid grid-cols-3 gap-gutter-md">
+        <label class="flex flex-col gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Python (new venv)</span>
+          <select id="av-python" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-mono text-mono-md focus:border-dark-primary focus:ring-dark-primary"></select>
+        </label>
+        <div class="flex flex-col gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">PostgreSQL</span>
+          <div id="av-pg" class="flex items-center gap-gutter-2xs bg-dark-surface-container rounded-full p-gutter-2xs border border-dark-outline-variant/60 w-max"></div>
+        </div>
+        <label class="flex flex-col gap-gutter-2xs">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Port</span>
+          <input id="av-port" inputmode="numeric" pattern="[0-9]{2,5}" class="rounded-md bg-dark-surface-container border-dark-outline-variant/70 text-dark-on-surface font-mono text-mono-md focus:border-dark-primary focus:ring-dark-primary">
+        </label>
+        <div class="col-span-3 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant/60 px-gutter-sm py-gutter-xs flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-body-sm text-dark-outline" aria-hidden="true">terminal</span>
+          <code id="av-cmd" class="font-mono text-mono-sm text-dark-on-surface-variant break-all"></code>
+        </div>
+      </div>
+      <pre id="av-log" hidden class="max-h-72 overflow-y-auto rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-gutter-sm font-mono text-mono-sm text-dark-on-surface-variant whitespace-pre-wrap break-all"></pre>
+    </div>
+    <footer class="px-gutter-lg py-gutter-sm border-t border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-gutter-md">
+      <span id="av-status" class="min-w-0 font-mono text-mono-sm text-dark-on-surface-variant truncate">Creates a venv, installs requirements.txt and writes odoo.conf</span>
+      <div class="flex items-center gap-gutter-xs">
+        <button data-close="add-ver-backdrop" type="button" class="btn-motion px-gutter-md py-gutter-xs rounded-full text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-lg">Close</button>
+        <button id="av-submit" type="submit" disabled class="btn-motion btn-shimmer inline-flex items-center gap-gutter-2xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container disabled:opacity-40">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">download_done</span>
+          <span id="av-submit-label" class="font-label text-label-lg whitespace-nowrap">Add version</span>
+        </button>
+      </div>
+    </footer>
+  </form>
+</div>
+
+<div id="toasts" class="fixed right-gutter-md bottom-gutter-md z-[60] flex flex-col gap-gutter-xs items-end"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

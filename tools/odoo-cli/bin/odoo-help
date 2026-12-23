@@ -1,0 +1,10 @@
+#!/bin/bash
+# odoo-help - show the Odoo usage guide.   odoo-help -e  opens it in your editor
+GUIDE="${ODOO_WS:-$HOME/coding_space/odoo_workspace}/README.md"
+[ -f "$GUIDE" ] || { echo "guide not found: $GUIDE" >&2; exit 1; }
+case "${1:-}" in
+  -e|--edit) exec ${ODOO_EDITOR:-${EDITOR:-vim}} "$GUIDE" ;;
+  -p|--path) echo "$GUIDE"; exit 0 ;;
+esac
+if command -v glow >/dev/null 2>&1; then exec glow -p "$GUIDE"; fi
+if [ -t 1 ]; then exec less -R "$GUIDE"; else cat "$GUIDE"; fi

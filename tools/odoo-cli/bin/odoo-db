@@ -1,0 +1,152 @@
+#!/bin/bash
+# odoo-db - quick fixes on a local Odoo database (PostgreSQL 17 or 18, auto-detected).
+#
+#   odoo-db uuid   <db> <uuid>       new uuid + dev reset (see below)
+#   odoo-db uuid   <db>              ... with a freshly generated uuid
+#   odoo-db expire <db> <date>       ONLY change database.expiration_date
+#   odoo-db show   <db>              show uuid / expiration / enterprise code
+#   odoo-db where  <db>              which PostgreSQL has this db
+#
+# Options:  --pg 17|18   force a PostgreSQL version (needed if both have the db)
+#           -n           dry run: run it, show the result, then ROLLBACK
+#
+# "uuid" runs, in one transaction:
+#   update res_users set password='admin' where id=2;
+#   update ir_config_parameter set value='demo' where key='database.expiration_reason';
+#   update ir_config_parameter set value='<uuid>' where key='database.uuid';
+#   delete from ir_config_parameter where key='database.enterprise_code';
+#
+# Examples:
+#   odoo-db uuid vimpex_live 371a632e-9f3c-4887-87c6-c9a28f031764
+#   odoo-db expire vimpex_live 2025-10-20
+#   odoo-db expire vimpex_live "2027-12-31 23:59:59" --pg 18
+
+PG_REG="${PG_CLI_HOME:-$HOME/.pg-cli}/versions.conf"
+export PGHOST="${PGHOST:-localhost}"
+
+if [ -t 1 ]; then
+  C_R=$'\033[31m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_D=$'\033[2m'; C_0=$'\033[0m'
+else
+  C_R=; C_G=; C_Y=; C_B=; C_D=; C_0=
+fi
+die()  { printf '%s\n' "${C_R}ERROR${C_0} $*" >&2; exit 1; }
+info() { printf '%s\n' "${C_B}==>${C_0} $*"; }
+ok()   { printf '%s\n' "${C_G}OK${C_0}  $*"; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
+
+is_uuid() { [[ "$1" =~ ^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ ]]; }
+is_date() {
+  [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}( ([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?)?$ ]] || return 1
+  # Real calendar date? macOS date silently rolls 2025-02-30 over to 03-02,
+  # so it only counts if it comes back unchanged.
+  [ "$(date -j -f '%Y-%m-%d' "${1:0:10}" '+%Y-%m-%d' 2>/dev/null)" = "${1:0:10}" ]
+}
+
+# ---------- arguments: order of <db> and <value> does not matter ----------
+CMD="${1:-}"; shift || true
+case "$CMD" in ''|-h|--help|help) usage; exit 0 ;; esac
+
+PGV=""; DRY=0; DB=""; VAL=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pg)       [ -n "${2:-}" ] || die "--pg needs 17 or 18"; PGV="$2"; shift 2 ;;
+    --pg=*)     PGV="${1#--pg=}"; shift ;;
+    -n|--dry-run) DRY=1; shift ;;
+    -*)         die "unknown option: $1  (odoo-db help)" ;;
+    *)
+      if   [ "$CMD" = uuid ]   && [ -z "$VAL" ] && is_uuid "$1"; then VAL="$1"
+      elif [ "$CMD" = expire ] && [ -z "$VAL" ] && [[ "$1" =~ ^[0-9]{4}- ]]; then VAL="$1"
+      elif [ -z "$DB" ]; then DB="$1"
+      else die "too many arguments: $1"; fi
+      shift ;;
+  esac
+done
+[ -n "$DB" ] || die "which database?   e.g.  odoo-db $CMD my_db ..."
+
+# ---------- find the PostgreSQL that has this db ----------
+pg_bin()  { printf '/opt/homebrew/opt/postgresql@%s/bin' "$1"; }
+pg_port() { grep -E "^$1\|" "$PG_REG" 2>/dev/null | head -1 | cut -d'|' -f2; }
+has_db() {   # $1 = pg version
+  local port; port=$(pg_port "$1"); [ -n "$port" ] || return 1
+  printf "select 1 from pg_database where datname = :'db';\n" \
+    | "$(pg_bin "$1")/psql" -p "$port" -d postgres -v db="$DB" -qAt 2>/dev/null | grep -q 1
+}
+
+if [ -n "$PGV" ]; then
+  [ -n "$(pg_port "$PGV")" ] || die "PostgreSQL $PGV is not in $PG_REG"
+  has_db "$PGV" || die "database '$DB' not found on PostgreSQL $PGV (port $(pg_port "$PGV"))"
+else
+  found=()
+  for v in $(grep -E '^[0-9]+\|' "$PG_REG" | cut -d'|' -f1); do
+    has_db "$v" && found+=("$v")
+  done
+  case ${#found[@]} in
+    0) die "database '$DB' not found on any PostgreSQL ($(grep -E '^[0-9]+\|' "$PG_REG" | tr '\n' ' '))
+       is PostgreSQL running?  postgres17 status / postgres18 status" ;;
+    1) PGV="${found[0]}" ;;
+    *) die "'$DB' exists on PostgreSQL ${found[*]} - choose one: --pg ${found[0]}" ;;
+  esac
+fi
+PORT=$(pg_port "$PGV")
+PSQL="$(pg_bin "$PGV")/psql"
+
+SHOW_SQL="select key, value from ir_config_parameter
+ where key in ('database.expiration_reason','database.expiration_date',
+               'database.enterprise_code','database.uuid')
+ order by key;"
+
+# Run SQL from stdin: one transaction, stop on first error, :'vars' safely quoted.
+# Dry run = same statements, then ROLLBACK instead of COMMIT.
+run_sql() {
+  local body; body=$(cat)
+  local end="COMMIT;"; [ "$DRY" = 1 ] && end="ROLLBACK;"
+  printf 'BEGIN;\n%s\n%s\n%s\n' "$body" "$SHOW_SQL" "$end" \
+    | "$PSQL" -p "$PORT" -d "$DB" -X -q -v ON_ERROR_STOP=1 -P pager=off "$@"
+}
+
+where() { printf '%s\n' "${C_D}     db $DB  on PostgreSQL $PGV (port $PORT)${C_0}"; }
+
+case "$CMD" in
+  uuid)
+    if [ -z "$VAL" ]; then
+      VAL=$(uuidgen | tr 'A-Z' 'a-z')
+      info "no uuid given - generated one"
+    fi
+    VAL=$(printf '%s' "$VAL" | tr 'A-Z' 'a-z')
+    info "uuid = ${C_B}$VAL${C_0}"; where
+    run_sql -v uuid="$VAL" <<'SQL' || die "failed - nothing was changed"
+update res_users set password='admin' where id=2;
+update ir_config_parameter set value='demo' where key='database.expiration_reason';
+update ir_config_parameter set value=:'uuid' where key='database.uuid';
+delete from ir_config_parameter where key='database.enterprise_code';
+SQL
+    if [ "$DRY" = 1 ]; then echo "${C_Y}dry run - rolled back, nothing changed${C_0}"
+    else ok "uuid changed, user id 2 password = admin, enterprise code removed"; fi
+    ;;
+
+  expire|expiration)
+    [ -n "$VAL" ] || die "which date?   e.g.  odoo-db expire $DB 2025-10-20"
+    is_date "$VAL" || die "bad date '$VAL' - use YYYY-MM-DD  or  \"YYYY-MM-DD HH:MM:SS\""
+    info "expiration date = ${C_B}$VAL${C_0}"; where
+    # Update the key; create it if this db never had one.
+    run_sql -v d="$VAL" <<'SQL' || die "failed - nothing was changed"
+update ir_config_parameter set value=:'d' where key='database.expiration_date';
+insert into ir_config_parameter (key, value, create_date, write_date)
+select 'database.expiration_date', :'d', now() at time zone 'utc', now() at time zone 'utc'
+ where not exists (select 1 from ir_config_parameter where key='database.expiration_date');
+SQL
+    if [ "$DRY" = 1 ]; then echo "${C_Y}dry run - rolled back, nothing changed${C_0}"
+    else ok "expiration date changed (only that)"; fi
+    ;;
+
+  show)
+    where
+    printf '%s\n' "$SHOW_SQL" | "$PSQL" -p "$PORT" -d "$DB" -X -q -P pager=off
+    ;;
+
+  where)
+    printf '%s\n' "$DB  ->  PostgreSQL $PGV  (port $PORT)"
+    ;;
+
+  *) die "unknown command: $CMD   (uuid | expire | show | where)" ;;
+esac

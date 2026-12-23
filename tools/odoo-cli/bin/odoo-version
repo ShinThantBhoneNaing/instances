@@ -1,0 +1,215 @@
+#!/bin/bash
+# odoo-version - register a new Odoo version (its "main" instance) with odoo-cli.
+#
+#   odoo-version list                 registered versions + new server folders found
+#   odoo-version add <VER> [options]  register odoo<VER> so that odoo<VER> start ... works
+#
+# Steps when a new Odoo comes out (e.g. 21):
+#   1. put the server source in  ~/coding_space/odoo_workspace/odoo21/<folder>
+#      (the folder that holds odoo-bin / odoo-bin.py, e.g. odoo-21.0+e.20270101)
+#   2. odoo-version add 21                     (or the "Add version" button in Instances)
+#   3. odoo21 start
+#
+# add options:
+#   --src <dir>        server folder (default: the one found under odoo_workspace/odoo<VER>/)
+#   --python <x.y|path> python for the new venv (default: newest pyenv 3.12/3.11/3.10)
+#   --venv <path>      use this existing venv python instead of making one
+#   --pg <17|18>       PostgreSQL the main instance uses (default 18)
+#   -p, --port <port>  web port (default 90<VER>, e.g. 9021)
+#   --no-pip           make the venv but do not install requirements.txt
+#
+# What it writes: a .venv<VER> inside the server folder, odoo/custom_addons/,
+# odoo.conf (copied from the newest version's config, with new paths/ports and
+# no database), one line in ~/.odoo-cli/versions.conf, and ~/.odoo-cli/bin/odoo<VER>.
+# Nothing is overwritten: an existing venv, odoo.conf or registry line is kept.
+
+set -uo pipefail
+CLI_HOME="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+REGISTRY="$CLI_HOME/versions.conf"
+PG_REGISTRY="${PG_CLI_HOME:-$HOME/.pg-cli}/versions.conf"
+WS="${ODOO_WS:-$HOME/coding_space/odoo_workspace}"
+export PATH="$CLI_HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+if [ -t 1 ]; then C_R=$'\033[31m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_D=$'\033[2m'; C_0=$'\033[0m'
+else C_R=; C_G=; C_Y=; C_B=; C_D=; C_0=; fi
+info() { printf '%s\n' "${C_B}==>${C_0} $*"; }
+ok()   { printf '%s\n' "${C_G}OK${C_0}  $*"; }
+warn() { printf '%s\n' "${C_Y}WARN${C_0} $*" >&2; }
+die()  { printf '%s\n' "${C_R}ERROR${C_0} $*" >&2; exit 1; }
+
+registered() { grep -qE "^$1\|" "$REGISTRY" 2>/dev/null; }
+
+# server binary inside a folder, or nothing
+server_bin() {
+  local b
+  for b in odoo-bin.py odoo-bin openerp-server odoo.py; do
+    [ -f "$1/$b" ] && { printf '%s' "$b"; return 0; }
+  done
+  return 1
+}
+
+# every server folder under odoo_workspace/odoo<VER>/ : "VER|dir|bin"
+scan() {
+  local vd v d b
+  for vd in "$WS"/odoo*/; do
+    v=$(basename "$vd"); v="${v#odoo}"
+    case "$v" in ''|*[!0-9]*) continue ;; esac
+    for d in "$vd"*/; do
+      d="${d%/}"
+      b=$(server_bin "$d") || continue
+      printf '%s|%s|%s\n' "$v" "$d" "$b"
+    done
+  done
+}
+
+cmd_list() {
+  local json=0; [ "${1:-}" = "--json" ] && json=1
+  if [ "$json" = 1 ]; then
+    # machine-readable for the app: one line per server folder found
+    scan | while IFS='|' read -r v d b; do
+      local st=new
+      registered "$v" && st=registered
+      grep -qF -- "$v|$d|" "$REGISTRY" 2>/dev/null && st=active
+      printf '%s|%s|%s|%s\n' "$v" "$d" "$b" "$st"
+    done
+    return
+  fi
+  printf '%s\n' "${C_B}registered${C_0} ($REGISTRY)"
+  grep -E '^[0-9]+\|' "$REGISTRY" | while IFS='|' read -r v r _; do printf '  odoo%-4s %s\n' "$v" "$r"; done
+  printf '%s\n' "${C_B}server folders not registered yet${C_0} (under $WS)"
+  local n=0
+  while IFS='|' read -r v d b; do
+    registered "$v" && continue
+    printf '  %-6s %s   %s\n' "$v" "$d" "${C_D}odoo-version add $v${C_0}"; n=$((n + 1))
+  done < <(scan)
+  [ "$n" = 0 ] && printf '  %s\n' "${C_D}none - put a new server in $WS/odoo<VER>/<folder>${C_0}"
+}
+
+# newest pyenv python of the wanted minor versions
+pick_python() {
+  local want m p
+  for m in "$@"; do
+    for p in $(ls -d "$HOME/.pyenv/versions/$m".* 2>/dev/null | sort -t. -k3 -n -r); do
+      [ -x "$p/bin/python" ] && { printf '%s' "$p/bin/python"; return 0; }
+    done
+  done
+  for m in "$@"; do command -v "python$m" >/dev/null && { command -v "python$m"; return 0; }; done
+  return 1
+}
+
+cmd_add() {
+  local ver="${1:-}"; shift || true
+  case "$ver" in ''|*[!0-9]*) die "usage: odoo-version add <VER> [--src dir] [--python 3.12] [--pg 18] [-p port]" ;; esac
+  local src="" py="" venv="" pg=18 port="" pip=1
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --src)     src="${2:?}"; shift 2 ;;
+      --python)  py="${2:?}"; shift 2 ;;
+      --venv)    venv="${2:?}"; shift 2 ;;
+      --pg)      pg="${2:?}"; shift 2 ;;
+      -p|--port) port="${2:?}"; shift 2 ;;
+      --no-pip)  pip=0; shift ;;
+      *) die "unknown option: $1" ;;
+    esac
+  done
+  registered "$ver" && die "odoo$ver is already registered in $REGISTRY - use: odoo$ver new <name> for another instance"
+
+  # 1. server folder
+  if [ -z "$src" ]; then
+    local found; found=$(scan | grep -E "^$ver\|" | cut -d'|' -f2)
+    [ -n "$found" ] || die "no server folder found in $WS/odoo$ver/ (it must hold odoo-bin or odoo-bin.py)"
+    [ "$(printf '%s\n' "$found" | wc -l | tr -d ' ')" = 1 ] || die "several server folders for $ver, pick one with --src:
+$found"
+    src="$found"
+  fi
+  src="${src%/}"
+  [ -d "$src" ] || die "not a folder: $src"
+  local bin; bin=$(server_bin "$src") || die "no odoo-bin / odoo-bin.py in $src"
+  local core="$src/odoo/addons" stem=odoo
+  [ "$bin" = openerp-server ] && core="$src/openerp/addons"
+  [ -d "$core" ] || die "core addons folder missing: $core"
+  local custom; custom="$(dirname "$core")/custom_addons"
+
+  # 2. postgres + port
+  local pgrow; pgrow=$(grep -E "^${pg}\|" "$PG_REGISTRY" 2>/dev/null | head -1)
+  [ -n "$pgrow" ] || die "PostgreSQL $pg is not in $PG_REGISTRY"
+  local dbport="${pgrow#*|}" pgbin="/opt/homebrew/opt/postgresql@${pg}/bin"
+  [ -n "$port" ] || port=$((9000 + ver))
+  case "$port" in *[!0-9]*) die "port must be a number: $port" ;; esac
+  if lsof -nP -iTCP:"$port" -sTCP:LISTEN -t >/dev/null 2>&1; then die "port $port is in use"; fi
+
+  info "registering odoo$ver"
+  printf '  %-10s %s\n' server "$src" bin "$bin" postgres "$pg (port $dbport)" port "$port"
+
+  # 3. python venv
+  local python
+  if [ -n "$venv" ]; then
+    python="$venv"; [ -x "$python" ] || die "not executable: $python"
+  else
+    local vdir="$src/.venv$ver"
+    python="$vdir/bin/python"
+    if [ -x "$python" ]; then
+      ok "venv exists: $vdir"
+    else
+      local base
+      case "$py" in
+        /*) base="$py" ;;
+        "") base=$(pick_python 3.12 3.11 3.10) || die "no python 3.10-3.12 found - install one: pyenv install 3.12" ;;
+        *)  base=$(pick_python "$py") || die "python $py not found - install it: pyenv install $py" ;;
+      esac
+      info "creating venv with $base ($("$base" -V 2>&1))"
+      "$base" -m venv "$vdir" || die "venv creation failed"
+      "$python" -m pip install -q --upgrade pip wheel setuptools || warn "pip upgrade failed"
+    fi
+    if [ "$pip" = 1 ] && [ -f "$src/requirements.txt" ]; then
+      info "installing requirements.txt (a few minutes)"
+      # pg_config of the chosen PostgreSQL, for psycopg2
+      PATH="$pgbin:$PATH" "$python" -m pip install -r "$src/requirements.txt" \
+        || warn "some requirements failed - fix them, then: $python -m pip install -r $src/requirements.txt"
+    fi
+  fi
+
+  # 4. custom_addons + odoo.conf
+  mkdir -p "$custom"
+  local conf="$src/$stem.conf"
+  if [ -f "$conf" ]; then
+    ok "config exists, kept: $conf"
+  else
+    local tmpl newest
+    newest=$(grep -E '^[0-9]+\|' "$REGISTRY" | sort -t'|' -k1 -n -r | head -1)
+    tmpl="$(echo "$newest" | cut -d'|' -f2)/$(echo "$newest" | cut -d'|' -f4)"
+    {
+      printf '; odoo%s main instance - created %s by odoo-version\n' "$ver" "$(date '+%Y-%m-%d %H:%M')"
+      printf '[options]\n'
+      # keep generic settings of the newest version, drop everything per-project
+      [ -f "$tmpl" ] && grep -vE '^[[:space:]]*([;#]|$|\[options\])' "$tmpl" \
+        | grep -vE '^[[:space:]]*(db_name|dbfilter|addons_path|http_port|xmlrpc_port|gevent_port|longpolling_port|db_port|pg_path|logfile|pidfile)[[:space:]]*='
+      [ -f "$tmpl" ] || printf 'admin_passwd = admin\ndb_host = localhost\ndb_user = odoo\n'
+      printf 'db_port = %s\n' "$dbport"
+      printf 'pg_path = %s\n' "$pgbin"
+      printf 'addons_path = %s\n' "$core"
+      printf 'http_port = %s\n' "$port"
+      printf 'gevent_port = %s\n' "$((port + 1000))"
+    } > "$conf"
+    ok "wrote $conf"
+  fi
+
+  # 5. registry line (newest first, above the other versions) + wrapper
+  local row="$ver|$src|$bin|$stem.conf|$python|$core|$custom"
+  cp "$REGISTRY" "$CLI_HOME/backups/versions.conf.$(date +%Y%m%d-%H%M%S)"
+  awk -v row="$row" 'BEGIN{d=0} !d && /^[0-9]+\|/ {print row; d=1} {print} END{if(!d) print row}' "$REGISTRY" > "$REGISTRY.tmp" \
+    && mv "$REGISTRY.tmp" "$REGISTRY"
+  printf '#!/bin/bash\nexec "%s/odoo-cli.sh" "%s" "$@"\n' "$CLI_HOME" "$ver" > "$CLI_HOME/bin/odoo$ver"
+  chmod +x "$CLI_HOME/bin/odoo$ver"
+  ok "odoo$ver is ready"
+  printf '\n  start it:    %s\n' "${C_B}odoo$ver start${C_0}      (open: odoo$ver open)"
+  printf '  a project:   %s\n' "${C_B}odoo$ver new <name> -a <addons> -d <db>${C_0}"
+  printf '  %s\n' "${C_D}open a new terminal tab (or: source ~/.odoo_nav.zsh) so odoo$ver / odoo${ver}custom work in zsh${C_0}"
+}
+
+case "${1:-}" in
+  list|ls) shift; cmd_list "$@" ;;
+  add)     shift; cmd_add "$@" ;;
+  ""|-h|--help|help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command: $1 (list | add)" ;;
+esac

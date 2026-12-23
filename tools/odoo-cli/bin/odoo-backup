@@ -1,0 +1,138 @@
+#!/bin/bash
+# odoo-backup - save everything needed to rebuild this Odoo setup on a new Mac or Linux.
+#
+#   odoo-backup                      write/refresh the kit (default folder below)
+#   odoo-backup <folder>             ...somewhere else
+#   odoo-backup --dbs db1,db2        also pg_dump those databases into the kit (read-only)
+#
+# Default folder: ~/st's project/odoo-dev-kit
+# Run it again whenever you add an instance, a version or a repo: it refreshes in place.
+#
+# Saved:  the tools (~/.odoo-cli, ~/.pg-cli, ~/.odoo_nav.zsh), every odoo*.conf
+#         (all instances), the workspace notes, a list of addons git repos
+#         (url/branch/commit), each venv's pip freeze, brew + pyenv lists,
+#         and install.sh / USER-MANUAL.md to set it all up again.
+# Not saved: Odoo server source (download it again), venvs (rebuilt from the
+#         freeze), browser profiles, logs, and databases unless --dbs is given.
+
+set -uo pipefail
+CLI_HOME="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+PG_HOME="${PG_CLI_HOME:-$HOME/.pg-cli}"
+WS="${ODOO_WS:-$HOME/coding_space/odoo_workspace}"
+REGISTRY="$CLI_HOME/versions.conf"
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+OUT="$HOME/st's project/odoo-dev-kit"; DBS=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dbs) DBS="${2:?}"; shift 2 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) OUT="$1"; shift ;;
+  esac
+done
+say() { printf '\033[36m==>\033[0m %s\n' "$*"; }
+
+mkdir -p "$OUT"
+say "writing kit to $OUT"
+
+# 1. tools ----------------------------------------------------------------
+rm -rf "$OUT/tools"; mkdir -p "$OUT/tools"
+rsync -a \
+  --exclude run/ --exclude browser-profiles/ --exclude backups/ \
+  --exclude odooweb/chrome-profile/ --exclude odooweb/src/tw/node_modules/ \
+  --exclude '__pycache__/' --exclude '.DS_Store' \
+  "$CLI_HOME/" "$OUT/tools/odoo-cli/"
+rsync -a --exclude '.DS_Store' "$PG_HOME/" "$OUT/tools/pg-cli/"
+cp ~/.odoo_nav.zsh "$OUT/tools/odoo_nav.zsh"
+# Tailwind is only needed to restyle the app; remember its version
+[ -f "$CLI_HOME/odooweb/src/tw/package.json" ] && cp "$CLI_HOME/odooweb/src/tw/package.json" "$OUT/tools/odoo-cli/odooweb/src/tw/" 2>/dev/null
+
+# 2. configs of every instance (paths relative to the workspace) ----------
+rm -rf "$OUT/configs"; mkdir -p "$OUT/configs"
+n=0
+while IFS='|' read -r v root bin conf py core custom; do
+  case "$v" in ''|\#*|*[!0-9]*) continue ;; esac
+  [ -d "$root" ] || continue
+  rel="${root#"$WS"/}"
+  mkdir -p "$OUT/configs/$rel"
+  for f in "$root"/*.conf; do [ -f "$f" ] && cp "$f" "$OUT/configs/$rel/" && n=$((n + 1)); done
+done < "$REGISTRY"
+say "saved $n instance configs"
+
+# 3. workspace notes -----------------------------------------------------
+mkdir -p "$OUT/workspace"
+for f in "$WS"/*.md "$WS"/odoo*/requirements*-macos-arm64.txt "$WS"/odoo*/*/requirements*-macos-arm64.txt; do
+  [ -f "$f" ] || continue
+  rel="${f#"$WS"/}"; mkdir -p "$OUT/workspace/$(dirname "$rel")"; cp "$f" "$OUT/workspace/$rel"
+done
+
+# 4. manifest: what to download / clone / install again ------------------
+M="$OUT/manifest"; rm -rf "$M"; mkdir -p "$M/pip-freeze"
+{
+  echo "# Odoo server folders (download the same versions again)"
+  echo "# VER | folder relative to the workspace | python of its venv"
+  while IFS='|' read -r v root bin conf py core custom; do
+    case "$v" in ''|\#*|*[!0-9]*) continue ;; esac
+    pv=$("$py" -V 2>&1 | awk '{print $2}')
+    printf '%s|%s|%s\n' "$v" "${root#"$WS"/}" "${pv:-?}"
+    [ -x "$py" ] && "$py" -m pip freeze --all 2>/dev/null > "$M/pip-freeze/odoo$v.txt"
+  done < "$REGISTRY"
+} > "$M/servers.txt"
+
+{
+  echo "# custom addons repos: VER | path relative to custom_addons | remote | branch | commit"
+  while IFS='|' read -r v root bin conf py core custom; do
+    case "$v" in ''|\#*|*[!0-9]*) continue ;; esac
+    for d in "$custom"/*/; do
+      d="${d%/}"; [ -d "$d/.git" ] || continue
+      url=$(git -C "$d" remote get-url origin 2>/dev/null | sed -E 's#://[^/@]+@#://#')
+      br=$(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null)
+      c=$(git -C "$d" rev-parse --short HEAD 2>/dev/null)
+      printf '%s|%s|%s|%s|%s\n' "$v" "$(basename "$d")" "${url:-}" "$br" "$c"
+    done
+  done < "$REGISTRY"
+} > "$M/repos.txt"
+
+{
+  echo "# addons folders that are NOT git repos (copy them by hand if you need them)"
+  while IFS='|' read -r v root bin conf py core custom; do
+    case "$v" in ''|\#*|*[!0-9]*) continue ;; esac
+    for d in "$custom"/*/; do d="${d%/}"; [ -d "$d" ] && [ ! -d "$d/.git" ] && printf '%s|%s\n' "$v" "$(basename "$d")"; done
+  done < "$REGISTRY"
+} > "$M/not-git.txt"
+
+command -v brew >/dev/null && brew leaves > "$M/brew-leaves.txt" 2>/dev/null
+ls "$HOME/.pyenv/versions" > "$M/pyenv-versions.txt" 2>/dev/null
+cat > "$M/kit.env" <<EOF
+# where this kit was made - install.sh rewrites these paths for the new machine
+OLD_HOME='$HOME'
+OLD_WS='$WS'
+MADE_ON='$(uname -s) $(uname -m)'
+MADE_AT='$(date '+%Y-%m-%d %H:%M')'
+EOF
+say "manifest: $(($(wc -l < "$M/servers.txt") - 2)) versions, $(($(wc -l < "$M/repos.txt") - 1)) git repos"
+
+# 5. optional database dumps (read-only pg_dump, custom format) -----------
+if [ -n "$DBS" ]; then
+  mkdir -p "$OUT/databases"
+  IFS=',' read -ra list <<<"$DBS"
+  for db in "${list[@]}"; do
+    done_one=0
+    while IFS='|' read -r pv pp; do
+      case "$pv" in ''|\#*) continue ;; esac
+      b="/opt/homebrew/opt/postgresql@$pv/bin"
+      "$b/psql" -X -A -t -p "$pp" -d postgres -c "select 1 from pg_database where datname='$db'" 2>/dev/null | grep -q 1 || continue
+      say "dumping $db (PG$pv)"
+      "$b/pg_dump" -p "$pp" -Fc -f "$OUT/databases/$db.pg$pv.dump" "$db" && done_one=1
+      break
+    done < "$PG_HOME/versions.conf"
+    [ "$done_one" = 1 ] || printf 'WARN database %s not found\n' "$db" >&2
+  done
+fi
+
+# 6. installer + manual live next to the data -----------------------------
+cp "$CLI_HOME/kit/install.sh" "$OUT/install.sh" && chmod +x "$OUT/install.sh"
+cp "$CLI_HOME/kit/USER-MANUAL.md" "$OUT/USER-MANUAL.md"
+cp "$CLI_HOME/kit/KIT-README.md" "$OUT/README.md"
+du -sh "$OUT" | awk '{print "kit size: "$1}'
+say "done. On a new machine: copy this folder, then run ./install.sh"

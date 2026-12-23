@@ -1,0 +1,4 @@
+# addons folders that are NOT git repos (copy them by hand if you need them)
+19|vm_dms
+12|miw
+12|Untitled

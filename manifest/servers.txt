@@ -1,0 +1,10 @@
+# Odoo server folders (download the same versions again)
+# VER | folder relative to the workspace | python of its venv
+20|odoo20/odoo-20.0+e.20260924|3.12.7
+19|odoo19/odoo-19.0+e.20260104|3.12.7
+18|odoo18/odoo-18.0+e.20260323|3.11.9
+17|odoo17/odoo-17.0+e.20260114|3.10.12
+16|odoo16/odoo-16.0+e.20241127|3.9.20
+15|odoo15/odoo-15.0+e.20240930|3.9.20
+12|odoo12/odoo-12.0+e.20190514|3.9.20
+8|odoo8/odoo-server|2.7.18

@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal;
+  font-size: 1em; display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; word-wrap: normal;
+  direction: ltr; overflow: hidden; vertical-align: middle; box-sizing: content-box;
+  font-feature-settings: 'liga'; -webkit-font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+html, body { background: #161215; }
+body { user-select: none; -webkit-user-select: none; }
+input, textarea, pre, td, th, #sql-out, #log-drawer-content { user-select: text; -webkit-user-select: text; }
+
+@keyframes fadeSlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes drawerSlideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes spinOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes waveHello { 0%,100% { transform: rotate(0deg); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-10deg); } 45% { transform: rotate(16deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(10deg); } }
+@keyframes chartBarIn { from { opacity: 0; transform: scaleY(0.2); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes zenBreathe { 0%,100% { transform: scale(1); opacity: .72; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes pulseRing { 0% { transform: scale(.95); opacity: .75; } 70%,100% { transform: scale(1.85); opacity: 0; } }
+@keyframes ambientDrift { 0%,100% { transform: translate3d(0,0,0) scale(1); opacity: .55; } 50% { transform: translate3d(18px,-8px,0) scale(1.04); opacity: .85; } }
+
+.animate-fade-up { animation: fadeSlideUp 260ms cubic-bezier(0.2,0,0,1) both; }
+.animate-drawer-in { animation: drawerSlideIn 220ms cubic-bezier(0.2,0,0,1) both; }
+.animate-spin-once { animation: spinOnce 420ms cubic-bezier(0.34,1.56,0.64,1); }
+.animate-wave { display: inline-block; transform-origin: 70% 70%; animation: waveHello 1.6s cubic-bezier(0.2,0,0,1) 150ms 2; }
+.animate-chart-bar { transform-origin: bottom; animation: chartBarIn 420ms cubic-bezier(0.2,0,0,1) both; }
+.animate-ambient-drift { animation: ambientDrift 8s ease-in-out infinite; }
+
+.btn-motion { position: relative; overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.34,1.56,0.64,1), background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, box-shadow 220ms ease-out, opacity 160ms ease-out; }
+.btn-motion:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 6px 20px -6px rgba(237,182,220,.24); }
+.btn-motion:active { transform: translateY(0) scale(.95); box-shadow: none; }
+.btn-zen-glow:hover { box-shadow: 0 0 0 1px rgba(237,182,220,.35), 0 8px 24px -6px rgba(135,90,123,.45); }
+.btn-shimmer::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.18) 50%, transparent 75%);
+  transform: translateX(-120%); transition: transform 520ms cubic-bezier(0.2,0,0,1); }
+.btn-shimmer:hover::after { transform: translateX(120%); }
+.zen-aura { background: radial-gradient(ellipse 65% 90% at 12% 50%, rgba(135,90,123,.22), transparent 70%),
+                        radial-gradient(ellipse 45% 80% at 88% 30%, rgba(52,211,153,.10), transparent 70%); }
+
+/* Zen = full screen design: full width, aura, breathing, idle rows dimmed */
+.zen-only { display: none; }
+body.zen-mode .zen-only { display: block; }
+body.zen-mode #header-inner, body.zen-mode #workspace-main { max-width: 100%; }
+body.zen-mode .zen-breathe { animation: zenBreathe 4.2s cubic-bezier(0.4,0,0.2,1) infinite; }
+body.zen-mode .zen-pulse { animation: pulseRing 2.4s cubic-bezier(0.2,0,0,1) infinite; }
+body.zen-mode .zen-dim-idle { opacity: .62; }
+body.zen-mode .zen-dim-idle:hover { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .animate-drawer-in, .animate-spin-once, .animate-wave, .animate-chart-bar, .animate-ambient-drift,
+  body.zen-mode .zen-breathe, body.zen-mode .zen-pulse { animation: none; }
+  .btn-motion, .btn-shimmer::after { transition: none; }
+  .btn-motion:hover, .btn-motion:active { transform: none; box-shadow: none; }
+}

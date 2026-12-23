@@ -1,0 +1,90 @@
+#!/bin/bash
+# odoo-killall - stop EVERY running Odoo server (all versions, all instances).
+#
+#   odoo-killall           show what is running, ask y/N, then stop all
+#   odoo-killall -y        no question
+#   odoo-killall 19 18     only these versions
+#   odoo-killall -n        dry run: show what would be stopped
+#   odoo-killall -9        skip the polite stop, SIGKILL immediately
+#
+# Each server gets SIGTERM first (clean shutdown, like Ctrl-C) and is only
+# force-killed if it is still there after 10 seconds.
+
+HOME_DIR="${ODOO_CLI_HOME:-$HOME/.odoo-cli}"
+
+if [ -t 1 ]; then
+  C_R=$'\033[31m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_D=$'\033[2m'; C_0=$'\033[0m'
+else
+  C_R=; C_G=; C_Y=; C_B=; C_D=; C_0=
+fi
+
+yes=0; dry=0; hard=0; vers=()
+for a in "$@"; do
+  case "$a" in
+    -y|--yes)        yes=1 ;;
+    -n|--dry-run)    dry=1 ;;
+    -9|--force)      hard=1 ;;
+    -h|--help)       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    odoo[0-9]*)      vers+=("${a#odoo}") ;;
+    [0-9]*)          vers+=("$a") ;;
+    *) echo "odoo-killall: unknown argument: $a  (try -h)" >&2; exit 1 ;;
+  esac
+done
+
+# Show the table first, so you see exactly what is about to go.
+"$HOME_DIR/bin/odoo-ps" ${vers+"${vers[@]}"}
+list=$("$HOME_DIR/bin/odoo-ps" --raw ${vers+"${vers[@]}"})
+[ -n "$list" ] || exit 0
+
+[ "$dry" = 1 ] && { echo; echo "${C_D}dry run - nothing stopped${C_0}"; exit 0; }
+
+if [ "$yes" != 1 ]; then
+  echo
+  printf '%s' "${C_R}Stop all of the above?${C_0} [y/N] "
+  read -r ans </dev/tty || ans=""
+  case "$ans" in y|Y|yes|YES) ;; *) echo "cancelled"; exit 1 ;; esac
+fi
+echo
+
+sig=TERM; [ "$hard" = 1 ] && sig=KILL
+pids_all=""
+
+# Signal everything at once (so 6 servers take 10s, not 60s), then wait.
+while IFS='|' read -r f1 f2 f3 f4 rest; do
+  [ -n "$f1" ] || continue
+  if [ "$f1" = stray ]; then
+    pid="$f2"; label="pid $pid (unregistered)"
+  else
+    pid="$f4"; label="odoo$f1${f2:+ @$f2}"; [ "$f2" = default ] && label="odoo$f1"
+  fi
+  printf '%s\n' "${C_B}==>${C_0} stopping $label  ${C_D}(pid $pid)${C_0}"
+  kill -"$sig" $pid 2>/dev/null
+  pids_all+=" $pid"
+done <<<"$list"
+
+alive() { local p out=""; for p in $pids_all; do kill -0 "$p" 2>/dev/null && out+=" $p"; done; printf '%s' "$out"; }
+
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  [ -z "$(alive)" ] && break
+  sleep 1
+done
+left=$(alive)
+if [ -n "$left" ]; then
+  printf '%s\n' "${C_Y}WARN${C_0} still running after 10s, forcing:$left"
+  kill -KILL $left 2>/dev/null
+  sleep 1
+fi
+
+# The CLI's pid files for what we stopped are now stale.
+if [ ${#vers[@]} -eq 0 ]; then
+  rm -f "$HOME_DIR"/run/*.pid
+else
+  for v in "${vers[@]}"; do rm -f "$HOME_DIR/run/odoo$v.pid" "$HOME_DIR/run/odoo$v@"*.pid; done
+fi
+
+left=$(alive)
+if [ -n "$left" ]; then
+  printf '%s\n' "${C_R}ERROR${C_0} could not stop:$left" >&2
+  exit 1
+fi
+printf '%s\n' "${C_G}OK${C_0}  all stopped"
